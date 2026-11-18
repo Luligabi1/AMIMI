@@ -1,40 +1,23 @@
 package me.luligabi.amimi.common.util;
 
-import aztech.modern_industrialization.MIText;
 import aztech.modern_industrialization.api.energy.CableTier;
 import aztech.modern_industrialization.machines.multiblocks.HatchFlags;
 import aztech.modern_industrialization.machines.multiblocks.HatchType;
-import aztech.modern_industrialization.machines.multiblocks.HatchTypes;
 import brachy.modularui.utils.Color;
-import me.luligabi.amimi.common.util.gregtech.MultiblockSchemaInfo;
-import net.minecraft.network.chat.Component;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-public class HatchUtils {
+public class HatchColorUtils {
 
-    public static MultiblockSchemaInfo.HatchData parseHatchFlags(final HatchFlags flags) {
-        return new MultiblockSchemaInfo.HatchData(getTooltip(flags), getColor(flags));
-    }
+    public static Integer getHatchColor(final HatchFlags flags) {
+        if (flags == null || flags.values().isEmpty()) return null;
 
-    private static List<Component> getTooltip(final HatchFlags flags) {
-        final List<Component> tooltip = new ArrayList<>();
-        tooltip.add(MIText.AcceptsHatches.text());
-        for (var type : flags.values()) {
-            tooltip.add(Component.literal("- ").append(type.description()));
-        }
-        return tooltip;
-    }
-
-    private static Integer getColor(final HatchFlags flags) {
         final Set<Integer> foundColors = flags.values().stream()
-                .map(HatchUtils::getHatchTypeColor)
+                .map(HatchColorUtils::getHatchTypeColor)
                 .collect(Collectors.toSet());
         if (foundColors.size() > 1) return DEFAULT_COLOR;
-        return foundColors.stream().findFirst().get();
+        return foundColors.stream().findFirst().orElse(null);
     }
 
     private static int getHatchTypeColor(final HatchType type) {

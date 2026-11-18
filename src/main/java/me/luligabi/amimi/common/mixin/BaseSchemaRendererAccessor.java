@@ -6,7 +6,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(BaseSchemaRenderer.class)
+@Mixin(value = BaseSchemaRenderer.class, remap = false)
 public interface BaseSchemaRendererAccessor {
 
     @Accessor

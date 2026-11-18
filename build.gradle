@@ -106,7 +106,11 @@ dependencies {
     annotationProcessor "org.projectlombok:lombok:1.18.30"
 
     implementation "dev.technici4n:GrandPower:${grandpower_version}"
-    implementation "aztech:Modern-Industrialization:${modern_industrialization_version}"
+    if (project.findProperty('useLocalMI')?.toBoolean()) {
+        implementation files("${rootProject.projectDir}/mi-local.jar")
+    } else {
+        implementation "aztech:Modern-Industrialization:${modern_industrialization_version}"
+    }
     implementation "org.appliedenergistics:guideme:${project.guideme_version}"
 
     jarJar(implementation("brachy.modularui:modularui-mc1.21.1:${modularui_version}")) {
@@ -165,7 +169,7 @@ idea {
 }
 
 ext.getChangeLog = { ->
-    return "Initial alpha release"
+    return "Initial release"
 }
 
 publishMods {
@@ -173,7 +177,7 @@ publishMods {
     version = "${project.mod_version}"
     displayName = "${project.mod_version}"
     modLoaders.add("neoforge")
-    type = ALPHA //STABLE
+    type = STABLE
     changelog = project.getChangeLog()
 
     curseforge {
@@ -208,11 +212,11 @@ publishMods {
         announcementTitle = "Download from Modrinth"
     }
 
-//    discord {
-//        webhookUrl = providers.environmentVariable("CAFETERIA_MOD_RELEASE_WEBHOOK")
-//        username = "${rootProject.mod_name}"
-//        avatarUrl = "https://cdn.modrinth.com/data/jXqDKaST/c0bd6980760c14410cc9a517ec5176d230f817d1_96.webp"
-//
-//        content = changelog.map { "# " + (rootProject.mod_name as String) + " " + (project.mod_version as String) + " has been released \n" + it}
-//    }
+    discord {
+        webhookUrl = providers.environmentVariable("CAFETERIA_MOD_RELEASE_WEBHOOK")
+        username = "${rootProject.mod_name}"
+        avatarUrl = "https://cdn.modrinth.com/data/hUqkjVpm/ac36ff46b6b1fec0ce4f1e773145176a931c0395_96.webp"
+
+        content = changelog.map { "# " + (rootProject.mod_name as String) + " " + (project.mod_version as String) + " has been released \n" + it}
+    }
 }

@@ -8,7 +8,7 @@ import dev.emi.emi.api.EmiRegistry;
 public class AMIMIEMIPlugin implements EmiPlugin {
 
     @Override
-    public void register(EmiRegistry registry) {
+    public void register(final EmiRegistry registry) {
         registry.addCategory(MultiblockInfoEmiCategory.INSTANCE);
         MultiblockInfoEmiCategory.registerDisplays(registry);
     }

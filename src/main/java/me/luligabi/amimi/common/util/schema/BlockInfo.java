@@ -1,6 +1,16 @@
-package me.luligabi.amimi.common.util.gregtech;
+package me.luligabi.amimi.common.util.schema;
 
+import aztech.modern_industrialization.machines.multiblocks.HatchFlags;
+import aztech.modern_industrialization.machines.multiblocks.ShapeMatcher;
+import aztech.modern_industrialization.machines.multiblocks.SimpleMember;
+import aztech.modern_industrialization.util.TextHelper;
+import brachy.modularui.drawable.schema.SchemaLevel;
+import com.mojang.datafixers.util.Pair;
+import me.luligabi.amimi.common.util.HatchColorUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -8,10 +18,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-import com.mojang.serialization.Codec;
 import lombok.Getter;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Objects;
 
 /*
@@ -43,25 +53,56 @@ public class BlockInfo {
     @Getter
     private final @Nullable BlockEntity blockEntity;
 
-    public BlockInfo(Block block) {
+    @Getter
+    private final List<Component> tooltip;
+    @Getter
+    private final @Nullable Integer color;
+
+    public BlockInfo(final Block block) {
         this(block.defaultBlockState());
     }
 
-    public BlockInfo(BlockState blockState) {
-        this(blockState, null, null);
+    public BlockInfo(BlockState state) {
+        this(state, List.of(state.getBlock().getName()), null);
     }
 
-    public BlockInfo(BlockState blockState, @Nullable BlockEntity blockEntity) {
-        this(blockState, null, blockEntity);
+    public BlockInfo(BlockState blockState,
+                     List<Component> tooltip,
+                     @Nullable Integer color) {
+        this(blockState, null, null, tooltip, color);
     }
 
-    public BlockInfo(BlockState blockState, @Nullable ItemStack itemStack,
-                     @Nullable BlockEntity blockEntity) {
+    public BlockInfo(BlockState blockState,
+                     @Nullable ItemStack itemStack,
+                     @Nullable BlockEntity blockEntity,
+                     List<Component> tooltip,
+                     @Nullable Integer color) {
         this.blockState = blockState;
         this.itemStack = itemStack;
         this.blockEntity = blockEntity;
+        this.tooltip = tooltip;
+        this.color = color;
 
         FAKE_LEVEL.setState(blockState);
+    }
+
+    public static Pair<BlockPos, BlockInfo> fromSimpleMemberWithPos(final BlockPos pos,
+                                                                    final SimpleMember member,
+                                                                    final HatchFlags flags,
+                                                                    final Level level) {
+        final BlockPos finalPos = ShapeMatcher.toWorldPos(BlockPos.ZERO, Direction.NORTH, pos);
+        final BlockState state = ShapeMatcher.toWorldState(level, finalPos, member.getPreviewState(), Direction.NORTH);
+
+        return Pair.of(
+            finalPos,
+            new BlockInfo(
+                state,
+                null,
+                member.newBlockEntity(level.registryAccess(), level, finalPos, state),
+                TextHelper.getMultiblockMemberTooltip(level.registryAccess(), member, flags),
+                HatchColorUtils.getHatchColor(flags)
+            )
+        );
     }
 
     public static BlockInfo fromBlockState(BlockState state) {
@@ -74,13 +115,6 @@ public class BlockInfo {
 
     public ItemStack getItemStackForm() {
         return itemStack == null ? new ItemStack(blockState.getBlock()) : itemStack;
-    }
-
-    public void apply(Level level, BlockPos pos) {
-        level.setBlockAndUpdate(pos, blockState);
-        if (blockEntity != null) {
-            level.setBlockEntity(blockEntity);
-        }
     }
 
     @Override

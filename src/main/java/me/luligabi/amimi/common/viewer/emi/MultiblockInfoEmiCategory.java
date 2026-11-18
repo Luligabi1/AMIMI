@@ -11,13 +11,18 @@ import me.luligabi.amimi.common.AMIMI;
 import me.luligabi.amimi.common.util.Lang;
 import me.luligabi.amimi.common.util.MultiblockSet;
 import me.luligabi.amimi.common.viewer.MultiblockPreviewWidget;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.ArrayList;
+import java.lang.reflect.Field;
 import java.util.List;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 public class MultiblockInfoEmiCategory extends EmiRecipeCategory {
 
@@ -28,10 +33,18 @@ public class MultiblockInfoEmiCategory extends EmiRecipeCategory {
     }
 
     public static void registerDisplays(EmiRegistry registry) {
-        MultiblockSet.fromShapes(ReiMachineRecipes.multiblockShapes).stream()
-                .filter(ms -> !registry.isStackDisabled(EmiStack.of(BuiltInRegistries.ITEM.get(ms.machine()))))
+        // Filter out hidden through tags and EmiRegistry#isStackDisabled
+        final List<MultiblockSet> visible = MultiblockSet.fromShapes(ReiMachineRecipes.multiblockShapes, Minecraft.getInstance().level.registryAccess()).stream()
+                .filter(ms -> !isHidden(registry, ms))
+                .toList();
+
+        // Entries removed through EmiRegistry#removeEmiStacks (e.g. KubeJS RecipeViewerEvents.removeEntries/removeEntriesCompletely)
+        // are not visible to EmiRegistry#isStackDisabled, so they must be checked after every plugin has registered.
+        // Tested in Statech Industry 2
+        registry.addDeferredRecipes(consumer -> visible.stream()
+                .filter(ms -> !isRemovedByPlugin(ms))
                 .map(MultiblockInfoEmiWrapper::new)
-                .forEach(registry::addRecipe);
+                .forEach(consumer));
     }
 
     @Override
@@ -43,54 +56,16 @@ public class MultiblockInfoEmiCategory extends EmiRecipeCategory {
 
         private final MultiblockSet multiblockSet;
         private final EmiStack controllerStack;
-        private final List<EmiIngredient> containedBlocks = new ArrayList<>();
+        private final List<EmiIngredient> inputs;
 
-        public MultiblockInfoEmiWrapper(MultiblockSet multiblockSet) {
+        public MultiblockInfoEmiWrapper(final MultiblockSet multiblockSet) {
             super(multiblockSet.machine(), () -> new MultiblockPreviewWidget(multiblockSet, null, 150, 135));
             this.multiblockSet = multiblockSet;
-            controllerStack = EmiStack.of(BuiltInRegistries.ITEM.get(multiblockSet.machine()).getDefaultInstance());
-            initializeContainedBlocks();
-        }
-
-        private void initializeContainedBlocks() {
-//            Map<BlockPos, BlockInfo> resultStructure = new HashMap<>();
-//            IBlockPattern pattern = multiblockSet.getStructurePatterns().get(DEFAULT_STRUCTURE).get();
-//            AbstractStructureHelper structureHelper = null;
-//            if (pattern instanceof BlockPattern blockPattern) {
-//                var sliceRepeats = new Int2IntArrayMap();
-//                for (int i = 0; i < blockPattern.getSlices().length; i++) {
-//                    sliceRepeats.put(i, blockPattern.getSlices()[i].getMinRepeats());
-//                }
-//                structureHelper = AbstractStructureHelper.blockPattern(sliceRepeats);
-//            } else if (pattern instanceof ExpandablePattern expandablePattern) {
-//                var userDimensions = new IntArrayList();
-//                expandablePattern.getBoundsConstraints().apply().stream()
-//                        .mapToInt(Pair::left)
-//                        .forEach(userDimensions::add);
-//                structureHelper = AbstractStructureHelper.expandable(userDimensions);
-//            }
-//            if (structureHelper != null) {
-//                structureHelper.populate(resultStructure, pattern, null,
-//                        Direction.NORTH, Direction.UP, false);
-//
-//                Object2IntMap<Block> blockCount = new Object2IntOpenHashMap<>();
-//                resultStructure.forEach(
-//                        (pos, state) -> blockCount.mergeInt(state.getBlockState().getBlock(), 1, Integer::sum));
-//                blockCount.forEach((block, count) -> containedBlocks.add(EmiStack.of(block.asItem(), count)));
-//            }
-//
-//
-//            for(Map.Entry<BlockPos, SimpleMember> entry : multiblockSet.shapeTemplate().simpleMembers.entrySet()) {
-//                BlockState state = ((SimpleMember)entry.getValue()).getPreviewState();
-//                Item item = state.getBlock().asItem();
-//                if (item != Items.AIR) {
-//                    materials.put(item, 1 + materials.getOrDefault(item, 0));
-//                }
-//            }
-//
-//            for(Map.Entry<Item, Integer> entry : materials.entrySet()) {
-//                this.materials.add(new ItemStack(entry.getKey(), entry.getValue()));
-//            }
+            this.controllerStack = EmiStack.of(BuiltInRegistries.ITEM.get(multiblockSet.machine()).getDefaultInstance());
+            this.inputs = Stream.concat(
+                    Stream.of(controllerStack),
+                    multiblockSet.materials().stream().map(EmiIngredient::of))
+                .toList();
         }
 
         @Override
@@ -105,12 +80,33 @@ public class MultiblockInfoEmiCategory extends EmiRecipeCategory {
 
         @Override
         public List<EmiIngredient> getInputs() {
-            return List.of(controllerStack); // FIXME
+            return inputs;
         }
 
         @Override
         public List<EmiStack> getOutputs() {
             return List.of(controllerStack);
+        }
+    }
+
+    @SuppressWarnings({"UnstableApiUsage", "deprecation"})
+    private static boolean isHidden(EmiRegistry registry, MultiblockSet ms) {
+        final Block block = BuiltInRegistries.BLOCK.get(ms.machine());
+        final Item item = BuiltInRegistries.ITEM.get(ms.machine());
+        return registry.isStackDisabled(EmiStack.of(item)) ||
+               block.builtInRegistryHolder().is(Tags.Blocks.HIDDEN_FROM_RECIPE_VIEWERS) ||
+               item.builtInRegistryHolder().is(Tags.Items.HIDDEN_FROM_RECIPE_VIEWERS);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static boolean isRemovedByPlugin(MultiblockSet ms) {
+        try {
+            final Field field = Class.forName("dev.emi.emi.registry.EmiStackList").getField("invalidators");
+            final List<Predicate<EmiStack>> invalidators = (List<Predicate<EmiStack>>) field.get(null);
+            final EmiStack stack = EmiStack.of(BuiltInRegistries.ITEM.get(ms.machine()));
+            return invalidators.stream().anyMatch(p -> p.test(stack));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
         }
     }
 }

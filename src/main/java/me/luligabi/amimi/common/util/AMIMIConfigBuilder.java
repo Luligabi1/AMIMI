@@ -21,7 +21,7 @@ public class AMIMIConfigBuilder {
     }
 
     public void pushSection(String key, String title) {
-        String sectionTranslation = configTranslationKey(key);
+        final String sectionTranslation = configTranslationKey(key);
         configTranslations.put(sectionTranslation, title);
         builder.push(key);
     }
@@ -36,7 +36,7 @@ public class AMIMIConfigBuilder {
             throw new IllegalArgumentException("Comment cannot be empty");
         }
 
-        var translationKey = configTranslationKey(key);
+        final String translationKey = configTranslationKey(key);
         configTranslations.put(translationKey, title);
         configTranslations.put(translationKey + ".tooltip", String.join(" ", comment));
 

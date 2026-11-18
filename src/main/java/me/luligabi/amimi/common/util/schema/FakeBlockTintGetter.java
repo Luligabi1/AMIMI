@@ -1,4 +1,4 @@
-package me.luligabi.amimi.common.util.gregtech;
+package me.luligabi.amimi.common.util.schema;
 
 import lombok.Setter;
 import net.minecraft.core.BlockPos;
@@ -62,17 +62,17 @@ public class FakeBlockTintGetter implements BlockAndTintGetter {
 
     @Override
     public int getBrightness(LightLayer lightType, BlockPos blockPos) {
-        return parent.getBrightness(lightType, blockPos);
+        return 15;
     }
 
     @Override
     public int getRawBrightness(BlockPos blockPos, int amount) {
-        return parent.getRawBrightness(blockPos, amount);
+        return 15;
     }
 
     @Override
     public boolean canSeeSky(BlockPos blockPos) {
-        return parent.canSeeSky(blockPos);
+        return true;
     }
 
     @Override
@@ -97,7 +97,7 @@ public class FakeBlockTintGetter implements BlockAndTintGetter {
 
     @Override
     public int getMaxLightLevel() {
-        return parent.getMaxLightLevel();
+        return 15;
     }
 
     @Override

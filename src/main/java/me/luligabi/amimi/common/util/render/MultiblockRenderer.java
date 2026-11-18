@@ -6,19 +6,20 @@ import brachy.modularui.screen.viewport.GuiContext;
 import brachy.modularui.theme.WidgetTheme;
 import brachy.modularui.utils.Color;
 import brachy.modularui.widget.sizer.Area;
-import com.google.common.collect.Lists;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import me.luligabi.amimi.client.ClientConfig;
 import me.luligabi.amimi.common.mixin.BaseSchemaRendererAccessor;
-import me.luligabi.amimi.common.util.HatchUtils;
-import me.luligabi.amimi.common.util.gregtech.BlockInfo;
-import me.luligabi.amimi.common.util.gregtech.MultiblockSchemaInfo;
+import me.luligabi.amimi.common.util.HatchColorUtils;
+import me.luligabi.amimi.common.util.schema.BlockInfo;
+import me.luligabi.amimi.common.util.schema.MultiblockSchemaInfo;
 import me.luligabi.amimi.common.viewer.MultiblockPreviewWidget;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
-import org.jetbrains.annotations.NotNull;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.*;
 
@@ -41,43 +42,30 @@ import java.util.*;
  */
 public class MultiblockRenderer extends SchemaRenderer {
 
-
     private final Map<BlockPos, BlockInfo> structureBlocks;
-
-    private final Map<BlockPos, MultiblockSchemaInfo.HatchData> hatchData;
-
-    private final BlockPos focus;
 
     public MultiblockRenderer(MultiblockSchemaInfo.SchemaData schemaData) {
         super(schemaData.mapSchema());
         this.structureBlocks = schemaData.structureBlocks();
-        this.hatchData = schemaData.hatchData();
-        this.addHighlightCache(schemaData.hatchData());
-        this.highlightRenderer(new BlockHighlight(Color.withAlpha(Color.WHITE.main, 0.25f), 1));
-//        this.cameraFunc((c, s) -> {
-//            final Vector3fc center = s.getFocus();
-//            c.setLookAtAndAngle(center.x(), center.y(), center.z(), c.dist(), c.yaw(), c.pitch());
-//        });
-        //this.captureDebugInfo(true);
-
-        this.focus = new BlockPos((int) schemaData.mapSchema().getFocus().x(), (int) schemaData.mapSchema().getFocus().y(), (int) schemaData.mapSchema().getFocus().z());
+        this.addHighlightCache(this.structureBlocks);
+        this.highlightRenderer(new BlockHighlight(Color.withAlpha(Color.WHITE.main, 0.2f), 1));
     }
 
-    private void drawTooltip(final GuiContext context,
-                             final PoseStack poseStack,
-                             final @NotNull BlockHitResult result) {
-        final BlockInfo blockInfo = structureBlocks.getOrDefault(result.getBlockPos(), null);
-        if (blockInfo == null) return;
-
-        final List<Component> tooltip = Lists.newArrayList(blockInfo.getBlockState().getBlock().getName());
-
-        final MultiblockSchemaInfo.HatchData data = hatchData.getOrDefault(result.getBlockPos(), null);
-        if (data != null) {
-            tooltip.addAll(data.tooltip());
-        }
-
-        context.updateZ(context.getCurrentDrawingZ() + 4000);
-        context.getGraphics().renderTooltip(context.getFont(), tooltip, Optional.empty(), context.getMouseX(), context.getMouseY());
+    // ModularUI builds the model view matrix with lookAt (rotation + camera translation), while the
+    // chunk offset, world render pose and projection rebuild already subtract the camera position, so geometry gets
+    // translated twice and appears focused on the wrong block. Strip the translation from the model view matrix
+    // and rebuild the ray trace projection accordingly.
+    //
+    // probably related to https://github.com/brachy84/modularUI-Modern/issues/65
+    @Override
+    protected void setupCamera(final int width, final int height) {
+        super.setupCamera(width, height);
+        final Vector3f cameraPos = camera().pos();
+        RenderSystem.getModelViewStack().translate(cameraPos);
+        RenderSystem.applyModelViewMatrix();
+        projection().set(RenderSystem.getProjectionMatrix())
+                .mul(RenderSystem.getModelViewMatrix())
+                .translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
     }
 
     @Override
@@ -87,23 +75,27 @@ public class MultiblockRenderer extends SchemaRenderer {
                      final int width,
                      final int height,
                      final WidgetTheme widgetTheme) {
-        int mouseX = context.getMouseX();
-        int mouseY = context.getMouseY();
+        final int mouseX = context.getMouseX();
+        final int mouseY = context.getMouseY();
 
         context.getGraphics().flush();
         context.graphicsPose().pushPose();
 
-        Area area = context.getScreenArea();
-        int transformX = context.transformX(x, y) + area.x();
-        int transformY = context.transformY(x, y) + area.y();
-        ((BaseSchemaRendererAccessor) this).getViewport().calculateOpenGLViewportFromRectangle(transformX, transformY, width, height);
+        final Matrix4f pose = context.getLastGraphicsPose();
+        final Vector3f min = pose.transformPosition(x, y, 0, new Vector3f());
+        final Vector3f max = pose.transformPosition(x + width, y + height, 0, new Vector3f());
+        final int vx = Mth.floor(Math.min(min.x, max.x));
+        final int vy = Mth.floor(Math.min(min.y, max.y));
+        final int vw = Mth.ceil(Math.abs(max.x - min.x));
+        final int vh = Mth.ceil(Math.abs(max.y - min.y));
+        ((BaseSchemaRendererAccessor) this).getViewport().calculateOpenGLViewportFromRectangle(vx, vy, vw, vh);
         ((BaseSchemaRendererAccessor) this).getViewport().applyViewport();
 
         onSetupCamera();
         setupCamera(width, height);
         renderWorld(context.getGraphics().bufferSource(), context.getRenderPartialTicks());
 
-        PoseStack cameraPs = this.createWorldRenderPose();
+        final PoseStack cameraPoseStack = this.createWorldRenderPose();
         BlockHitResult result = null;
         if (doRayTrace() || captureDebugInfo()) {
             if (Area.isInside(x, y, width, height, mouseX, mouseY)) {
@@ -114,33 +106,27 @@ public class MultiblockRenderer extends SchemaRenderer {
                     onRayTraceFailed();
                 }
             } else {
-                onSuccessfulRayTrace(cameraPs, result);
+                onSuccessfulRayTrace(cameraPoseStack, result);
             }
             ((BaseSchemaRendererAccessor) this).setLastRayTrace(result);
         }
 
         if (MultiblockPreviewWidget.isRenderHatches()) {
-//            highlightCache.entrySet().stream().findFirst().get().getValue()
-//                    .renderHighlight(cameraPs, focus, null, camera().pos());
+            final boolean uniqueColors = ClientConfig.INSTANCE.uniqueHatchColors.getAsBoolean();
+            final Vector3f cameraPos = camera().pos();
+            for (final Map.Entry<BlockPos, BlockInfo> blocks : structureBlocks.entrySet()) {
+                if (blocks.getValue().getColor() == null) continue;
+                if (!this.renderFilter().shouldRender(blocks.getKey(), null)) continue;
 
-            for (Map.Entry<BlockPos, MultiblockSchemaInfo.HatchData> data : hatchData.entrySet()) {
-                if (!this.renderFilter().shouldRender(data.getKey(), null)) continue;
+                final CulledBlockHighlight highlight = uniqueColors ?
+                    highlightCache.getOrDefault(blocks.getValue().getColor(), defaultHighlight) :
+                    defaultHighlight;
 
-                final CulledBlockHighlight highlight;
-                if (ClientConfig.INSTANCE.uniqueHatchColors.getAsBoolean()) {
-                    highlight = highlightCache.getOrDefault(data.getValue().color(), defaultHighlight);
-                } else {
-                    highlight = defaultHighlight;
-                }
-
-                highlight.renderHighlight(cameraPs, data.getKey(), null, camera().pos());
+                highlight.renderHighlight(cameraPoseStack, blocks.getKey(), null, cameraPos);
             }
         }
 
         resetCamera();
-        if (result != null && result.getType() == HitResult.Type.BLOCK) {
-            this.drawTooltip(context, context.graphicsPose(), result);
-        }
 
         context.graphicsPose().popPose();
 
@@ -149,16 +135,17 @@ public class MultiblockRenderer extends SchemaRenderer {
         }
     }
 
-    private void addHighlightCache(final Map<BlockPos, MultiblockSchemaInfo.HatchData> hatchData) {
-        if (hatchData == null) return;
-        for (final MultiblockSchemaInfo.HatchData data : hatchData.values()) {
-            highlightCache.computeIfAbsent(data.color(), hc -> {
-                return new CulledBlockHighlight(Color.withAlpha(data.color(), 0.9f), true, 1 / 16f);
+    private void addHighlightCache(final Map<BlockPos, BlockInfo> structureBlocks) {
+        if (structureBlocks == null) return;
+        for (final BlockInfo info : structureBlocks.values()) {
+            if (info.getColor() == null) continue;
+            highlightCache.computeIfAbsent(info.getColor(), hc -> {
+                return new CulledBlockHighlight(Color.withAlpha(info.getColor(), 0.9f), true, 1 / 16f);
             });
         }
     }
 
-    private static final CulledBlockHighlight defaultHighlight = new CulledBlockHighlight(Color.withAlpha(HatchUtils.DEFAULT_COLOR, 0.9f), true, 1 / 16f);;
+    private static final CulledBlockHighlight defaultHighlight = new CulledBlockHighlight(Color.withAlpha(HatchColorUtils.DEFAULT_COLOR, 0.9f), true, 1 / 16f);
     private static final Map<Integer, CulledBlockHighlight> highlightCache = new HashMap<>();
 
 }

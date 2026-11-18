@@ -18,5 +18,4 @@ public class AMIMIClient {
         modContainer.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
     }
 
-
 }

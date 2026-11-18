@@ -1,4 +1,4 @@
-package me.luligabi.amimi.common.util.gregtech;
+package me.luligabi.amimi.common.util.schema;
 
 import aztech.modern_industrialization.machines.multiblocks.MultiblockMachineBlockEntity;
 import brachy.modularui.drawable.schema.ISchema;

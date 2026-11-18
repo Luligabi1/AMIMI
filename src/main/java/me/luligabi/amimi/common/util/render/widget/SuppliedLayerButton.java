@@ -1,10 +1,15 @@
 package me.luligabi.amimi.common.util.render.widget;
 
+import brachy.modularui.api.drawable.IDrawable;
 import brachy.modularui.api.drawable.Text;
-import brachy.modularui.drawable.SchemaRenderer;
+import brachy.modularui.drawable.GuiTextures;
+import brachy.modularui.screen.viewport.GuiContext;
+import brachy.modularui.theme.WidgetTheme;
 import brachy.modularui.widgets.ButtonWidget;
+import me.luligabi.amimi.common.util.Lang;
+import net.minecraft.client.gui.screens.Screen;
 import com.mojang.datafixers.util.Pair;
-import me.luligabi.amimi.common.util.gregtech.MultiblockSchemaInfo;
+import me.luligabi.amimi.common.util.schema.MultiblockSchemaInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
@@ -29,46 +34,84 @@ import java.util.function.Supplier;
  */
 public class SuppliedLayerButton extends ButtonWidget<SuppliedLayerButton> {
 
-    private final int minLayer;
-    private final int maxLayer;
+    private final Supplier<MultiblockSchemaInfo> info;
+    private final Supplier<Integer> activeIndex;
+    private int minLayer;
+    private int maxLayer;
     private int currentLayer = Integer.MIN_VALUE;
 
-    public SuppliedLayerButton(Supplier<MultiblockSchemaInfo> info, Supplier<Integer> activeIndex) {
-        final MultiblockSchemaInfo.SchemaData data = info.get().getSchema(activeIndex.get());
-        final SchemaRenderer renderer = info.get().getRenderer();
-
-        final Pair<BlockPos, BlockPos> bounds = data.mapSchema().getBounds();
+    public void reset() {
+        final Pair<BlockPos, BlockPos> bounds = info.get().getSchema(activeIndex.get()).mapSchema().getBounds();
         this.minLayer = bounds.getFirst().getY();
         this.maxLayer = Math.max(bounds.getSecond().getY() - 1, minLayer);
-        this.overlay(Text.dynamic(() -> currentLayer > Integer.MIN_VALUE ?
-                Component.literal(Integer.toString(currentLayer)) : Component.literal("∀")));
+        this.currentLayer = Integer.MIN_VALUE;
+        info.get().getRenderer().updateRenderFilter((blockPos, blockInfo) ->
+                currentLayer == Integer.MIN_VALUE || currentLayer >= blockPos.getY());
+    }
+
+    private int nextLayer(boolean previous) {
+        int next;
+        if (previous) {
+            next = currentLayer == Integer.MIN_VALUE ? maxLayer : currentLayer - 1;
+        } else {
+            next = currentLayer == Integer.MIN_VALUE ? minLayer : currentLayer + 1;
+        }
+        return next > maxLayer || next < minLayer ? Integer.MIN_VALUE : next;
+    }
+
+    public SuppliedLayerButton(Supplier<MultiblockSchemaInfo> info, Supplier<Integer> activeIndex) {
+        this.info = info;
+        this.activeIndex = activeIndex;
+        reset();
+        this.overlay(new LayerButtonOverlay(() -> currentLayer));
+        this.tooltipDynamic(r -> {
+            final boolean previous = Screen.hasShiftDown();
+            final int next = this.nextLayer(previous);
+            r.addLine(next == Integer.MIN_VALUE ? Lang.ALL_LAYERS.text() : Lang.LAYERS.text(next));
+        }).tooltipAutoUpdate(true);
 
         this.onMousePressed((context, button) -> {
-            if (button == 0 || button == 1) {
-                if (button == 0) {
-                    if (currentLayer == Integer.MIN_VALUE) {
-                        currentLayer = minLayer;
-                    } else {
-                        currentLayer++;
-                    }
+            if (button != 0) return false;
+            if (!Screen.hasShiftDown()) {
+                if (currentLayer == Integer.MIN_VALUE) {
+                    currentLayer = minLayer;
                 } else {
-                    if (currentLayer == Integer.MIN_VALUE) {
-                        currentLayer = maxLayer;
-                    } else {
-                        currentLayer--;
-                    }
+                    currentLayer++;
                 }
-                if (currentLayer > maxLayer || currentLayer < minLayer) {
-                    currentLayer = Integer.MIN_VALUE;
+            } else {
+                if (currentLayer == Integer.MIN_VALUE) {
+                    currentLayer = maxLayer;
+                } else {
+                    currentLayer--;
                 }
-                renderer.notifyRecompile();
-                return true;
             }
-            return false;
+            if (currentLayer > maxLayer || currentLayer < minLayer) {
+                currentLayer = Integer.MIN_VALUE;
+            }
+            info.get().getRenderer().notifyRecompile();
+            return true;
         });
-        renderer.updateRenderFilter((blockPos, blockInfo) -> {
-            return currentLayer == Integer.MIN_VALUE || currentLayer >= blockPos.getY();
-        });
+    }
+
+    public class LayerButtonOverlay implements IDrawable {
+
+        final Supplier<Integer> layer;
+
+        public LayerButtonOverlay(final Supplier<Integer> layer) {
+            this.layer = layer;
+        }
+
+        @Override
+        public void draw(GuiContext context, int x, int y, int width, int height, WidgetTheme widgetTheme) {
+            final IDrawable overlay;
+            if (layer.get() == Integer.MIN_VALUE) {
+                overlay = GuiTextures.BLOCK;
+            } else {
+                overlay = Text.dynamic(() -> Component.literal(Integer.toString(currentLayer)));
+            }
+
+            overlay.draw(context, x, y, width, height, widgetTheme);
+        }
     }
 
 }
