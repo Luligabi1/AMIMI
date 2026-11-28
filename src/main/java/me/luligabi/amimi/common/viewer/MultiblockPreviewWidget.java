@@ -2,6 +2,7 @@ package me.luligabi.amimi.common.viewer;
 
 import brachy.modularui.api.drawable.IDrawable;
 import brachy.modularui.drawable.GuiTextures;
+import brachy.modularui.drawable.ItemDrawable;
 import brachy.modularui.integration.recipeviewer.RecipeSlotRole;
 import brachy.modularui.integration.recipeviewer.RecipeViewerSlotWidget;
 import brachy.modularui.utils.Alignment;
@@ -24,11 +25,13 @@ import me.luligabi.amimi.common.util.Lang;
 import me.luligabi.amimi.common.util.render.MultiblockRenderer;
 import me.luligabi.amimi.common.util.MultiblockSet;
 import me.luligabi.amimi.common.util.render.widget.SuppliedLayerButton;
+import me.luligabi.amimi.common.util.schema.BlockInfo;
 import me.luligabi.amimi.common.util.schema.MultiblockSchemaInfo;
 import me.luligabi.amimi.common.util.render.widget.SuppliedUITexture;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jetbrains.annotations.Nullable;
@@ -235,9 +238,15 @@ public class MultiblockPreviewWidget extends ParentWidget<MultiblockPreviewWidge
             .tooltipDynamic(text -> {
                 BlockHitResult hit = this.multiblockSchemaInfo.getRenderer().lastRayTrace();
                 if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
-                    final List<Component> tooltip = data.structureBlocks().get(hit.getBlockPos()).getTooltip();
+                    final BlockInfo blockInfo = data.structureBlocks().get(hit.getBlockPos());
+                    final List<Component> tooltip = blockInfo.getTooltip();
                     if (tooltip != null) {
                         tooltip.forEach(text::addLine);
+
+                        final Ingredient ingredient = blockInfo.getMemberIngredient();
+                        if (ingredient != null) {
+                            text.addDrawable(new ItemDrawable(ingredient));
+                        }
                     }
                 }
             }).tooltipAutoUpdate(true)
