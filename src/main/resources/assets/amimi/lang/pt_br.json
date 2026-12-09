@@ -1,0 +1,17 @@
+{
+  "amimi.configuration.enableOpenGuidePageButton": "Ativar botão de abrir página do guia",
+  "amimi.configuration.enableOpenGuidePageButton.tooltip": "Permite que usuários abram a página relacionada ao multibloco no GuideME, se disponível. Note que usuários não precisarão ter o guia correspondente em seus inventário e podem navegar para outras páginas.",
+  "amimi.configuration.misc": "Miscelânea",
+  "amimi.configuration.rendering": "Renderizamento",
+  "amimi.configuration.uniqueHatchColors": "Renderizar Cores Únicas em Escotilhas",
+  "amimi.configuration.uniqueHatchColors.tooltip": "Quando uma posição de escotilha só permitir um tipo (como I/O de fluidos), usa uma color única para destacá-la. Em todos os outros casos, usa o verde padrão.",
+  "text.amimi.all_layers": "Exibir todas as camadas",
+  "text.amimi.category_name": "Informação do Multibloco",
+  "text.amimi.hide_hatch_placements": "Esconder Posições de Escotilhas",
+  "text.amimi.layers": "Exibir camada %s",
+  "text.amimi.open_guide": "Arbir página do guia",
+  "text.amimi.show_hatch_placements": "Mostrar Posições de Escotilhas",
+  "text.amimi.show_next_shape": "Mostrar próxima forma",
+  "text.amimi.show_previous_shape": "Mostrar forma anterior",
+  "text.amimi.tier_index": "%s (%d/%d)"
+}
