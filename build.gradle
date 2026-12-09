@@ -169,7 +169,7 @@ idea {
 }
 
 ext.getChangeLog = { ->
-    return "Initial release"
+    return ""
 }
 
 publishMods {
