@@ -13,7 +13,7 @@ import java.util.stream.Collectors;
 public record MultiblockSet(ResourceLocation machine,
                             List<ShapeTemplate> shapeTemplates,
                             List<String> shapeIds,
-                            Set<Ingredient> materials) {
+                            List<Map<Ingredient, Integer>> materialsByShape) {
 
     public ResourceLocation getCategoryId() {
         final ResourceLocation id = this.machine();
@@ -37,17 +37,23 @@ public record MultiblockSet(ResourceLocation machine,
                 final List<ShapeTemplate> templates = entry.getValue().stream()
                     .map(ReiMachineRecipes.MultiblockShape::shapeTemplate)
                     .toList();
+
                 final List<String> shapeIds = entry.getValue().stream()
                     .map(ReiMachineRecipes.MultiblockShape::alternative)
                     .toList();
 
-                final Set<Ingredient> materials = templates.stream()
-                    .flatMap(template -> template.simpleMembers.values().stream())
-                    .map(member -> member.getItemPreviewState(registries))
-                    .filter(state -> !state.isEmpty())
-                    .collect(Collectors.toCollection(LinkedHashSet::new));
+                final List<Map<Ingredient, Integer>> materialsByShape = templates.stream()
+                    .map(template -> {
+                        final Map<Ingredient, Integer> counts = new LinkedHashMap<>();
+                        template.simpleMembers.values().stream()
+                            .map(member -> member.getItemPreviewState(registries))
+                            .filter(ing -> !ing.isEmpty())
+                            .forEach(ing -> counts.merge(ing, 1, Integer::sum));
+                        return counts;
+                    })
+                    .toList();
 
-                return new MultiblockSet(entry.getKey(), templates, shapeIds, materials);
+                return new MultiblockSet(entry.getKey(), templates, shapeIds, materialsByShape);
             })
             .toList();
     }

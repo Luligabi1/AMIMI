@@ -21,6 +21,7 @@ import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.Nullable;
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
@@ -56,15 +57,23 @@ public class MultiblockInfoEmiCategory extends EmiRecipeCategory {
 
         private final MultiblockSet multiblockSet;
         private final EmiStack controllerStack;
-        private final List<EmiIngredient> inputs;
+        private final List<List<EmiIngredient>> inputsByShape;
+        private final AtomicInteger selectedShapeIndex;
 
         public MultiblockInfoEmiWrapper(final MultiblockSet multiblockSet) {
-            super(multiblockSet.machine(), () -> new MultiblockPreviewWidget(multiblockSet, null, 150, 135));
+            this(multiblockSet, new AtomicInteger());
+        }
+
+        private MultiblockInfoEmiWrapper(final MultiblockSet multiblockSet, final AtomicInteger selectedShapeIndex) {
+            super(multiblockSet.machine(), () -> new MultiblockPreviewWidget(multiblockSet, null, 150, 135, selectedShapeIndex::set));
             this.multiblockSet = multiblockSet;
+            this.selectedShapeIndex = selectedShapeIndex;
             this.controllerStack = EmiStack.of(BuiltInRegistries.ITEM.get(multiblockSet.machine()).getDefaultInstance());
-            this.inputs = Stream.concat(
-                    Stream.of(controllerStack),
-                    multiblockSet.materials().stream().map(EmiIngredient::of))
+            this.inputsByShape = multiblockSet.materialsByShape().stream()
+                .map(materials -> Stream.concat(
+                        Stream.of((EmiIngredient) controllerStack),
+                        materials.entrySet().stream().map(e -> EmiIngredient.of(e.getKey(), e.getValue())))
+                    .toList())
                 .toList();
         }
 
@@ -80,7 +89,8 @@ public class MultiblockInfoEmiCategory extends EmiRecipeCategory {
 
         @Override
         public List<EmiIngredient> getInputs() {
-            return inputs;
+            if (inputsByShape.isEmpty()) return List.of(controllerStack);
+            return inputsByShape.get(Math.clamp(selectedShapeIndex.get(), 0, inputsByShape.size() - 1));
         }
 
         @Override
@@ -91,11 +101,11 @@ public class MultiblockInfoEmiCategory extends EmiRecipeCategory {
 
     @SuppressWarnings({"UnstableApiUsage", "deprecation"})
     private static boolean isHidden(EmiRegistry registry, MultiblockSet ms) {
-        final Block block = BuiltInRegistries.BLOCK.get(ms.machine());
         final Item item = BuiltInRegistries.ITEM.get(ms.machine());
-        return registry.isStackDisabled(EmiStack.of(item)) ||
-               block.builtInRegistryHolder().is(Tags.Blocks.HIDDEN_FROM_RECIPE_VIEWERS) ||
-               item.builtInRegistryHolder().is(Tags.Items.HIDDEN_FROM_RECIPE_VIEWERS);
+        if (registry.isStackDisabled(EmiStack.of(item)) || item.builtInRegistryHolder().is(Tags.Items.HIDDEN_FROM_RECIPE_VIEWERS)) return true;
+
+        final Block block = BuiltInRegistries.BLOCK.get(ms.machine());
+        return block.builtInRegistryHolder().is(Tags.Blocks.HIDDEN_FROM_RECIPE_VIEWERS);
     }
 
     @SuppressWarnings("unchecked")

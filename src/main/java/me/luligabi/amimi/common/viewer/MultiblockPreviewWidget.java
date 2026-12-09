@@ -41,6 +41,7 @@ import net.minecraft.world.phys.HitResult;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.IntConsumer;
 
 /*
  * This file is adapted code originally part of GregTech:CEu, hosted at https://github.com/GregTechCEu/GregTech-Modern
@@ -80,10 +81,21 @@ public class MultiblockPreviewWidget extends ParentWidget<MultiblockPreviewWidge
 
     private @Nullable SuppliedLayerButton layerButton;
 
+    private final IntConsumer shapeListener;
+
     public MultiblockPreviewWidget(final MultiblockSet definition,
                                    final MultiblockSchemaInfo schemaInfo,
                                    final int width,
                                    final int height) {
+        this(definition, schemaInfo, width, height, i -> {});
+    }
+
+    public MultiblockPreviewWidget(final MultiblockSet definition,
+                                   final MultiblockSchemaInfo schemaInfo,
+                                   final int width,
+                                   final int height,
+                                   final IntConsumer shapeListener) {
+        this.shapeListener = shapeListener;
         this.multiblockDefinition = definition;
         this.width = width;
         this.height = height;
@@ -226,6 +238,7 @@ public class MultiblockPreviewWidget extends ParentWidget<MultiblockPreviewWidge
                 this.activeIndex = (this.activeIndex - 1 + schemaSize) % schemaSize;
             }
         }
+        this.shapeListener.accept(this.activeIndex);
         final MultiblockSchemaInfo.SchemaData data = this.multiblockSchemaInfo.getSchema(this.activeIndex);
 
         final float yaw;
