@@ -1,5 +1,6 @@
 package me.luligabi.amimi.common.viewer;
 
+import aztech.modern_industrialization.util.TextHelper;
 import brachy.modularui.api.drawable.IDrawable;
 import brachy.modularui.drawable.GuiTextures;
 import brachy.modularui.drawable.ItemDrawable;
@@ -28,8 +29,11 @@ import me.luligabi.amimi.common.util.render.widget.SuppliedLayerButton;
 import me.luligabi.amimi.common.util.schema.BlockInfo;
 import me.luligabi.amimi.common.util.schema.MultiblockSchemaInfo;
 import me.luligabi.amimi.common.util.render.widget.SuppliedUITexture;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.phys.BlockHitResult;
@@ -176,7 +180,23 @@ public class MultiblockPreviewWidget extends ParentWidget<MultiblockPreviewWidge
                                     })
                                     .overlay(new SuppliedUITexture(() -> Screen.hasShiftDown() ? GuiTextures.LEFTLOAD : GuiTextures.RIGHTLOAD))
                                     .tooltipDynamic(r -> {
-                                        r.addLine((Screen.hasShiftDown() ? Lang.SHOW_PREVIOUS_SHAPE : Lang.SHOW_NEXT_SHAPE).text());
+                                        final boolean previous = Screen.hasShiftDown();
+                                        r.addLine((previous ? Lang.SHOW_PREVIOUS_SHAPE : Lang.SHOW_NEXT_SHAPE).text());
+
+                                        final int size = this.multiblockSchemaInfo.schemaSize();
+                                        if (size > 1) {
+                                            final int targetIndex = previous
+                                                ? (this.activeIndex - 1 + size) % size
+                                                : (this.activeIndex + 1) % size;
+                                            final Component tierName = this.multiblockSchemaInfo.getSchema(targetIndex).tierName();
+                                            if (tierName != null) {
+                                                r.addLine(Lang.TIER_INDEX.text(
+                                                    tierName.copy().withStyle(TextHelper.NUMBER_TEXT),
+                                                    Component.literal(String.valueOf(targetIndex + 1)).withStyle(TextHelper.NUMBER_TEXT),
+                                                    Component.literal(String.valueOf(size)).withStyle(TextHelper.NUMBER_TEXT)
+                                                ).withStyle(ChatFormatting.GRAY));
+                                            }
+                                        }
                                     }).tooltipAutoUpdate(true)
                             )
                             .child(this.layerButton = new SuppliedLayerButton(

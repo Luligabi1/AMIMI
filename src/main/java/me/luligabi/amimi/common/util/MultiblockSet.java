@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 
 public record MultiblockSet(ResourceLocation machine,
                             List<ShapeTemplate> shapeTemplates,
+                            List<String> shapeIds,
                             Set<Ingredient> materials) {
 
     public ResourceLocation getCategoryId() {
@@ -29,17 +30,24 @@ public record MultiblockSet(ResourceLocation machine,
             .collect(Collectors.groupingBy(
                 ReiMachineRecipes.MultiblockShape::machine,
                 LinkedHashMap::new,
-                Collectors.mapping(ReiMachineRecipes.MultiblockShape::shapeTemplate, Collectors.toList())
+                Collectors.toList()
             ))
             .entrySet().stream()
             .map(entry -> {
-                final Set<Ingredient> materials = entry.getValue().stream()
+                final List<ShapeTemplate> templates = entry.getValue().stream()
+                    .map(ReiMachineRecipes.MultiblockShape::shapeTemplate)
+                    .toList();
+                final List<String> shapeIds = entry.getValue().stream()
+                    .map(ReiMachineRecipes.MultiblockShape::alternative)
+                    .toList();
+
+                final Set<Ingredient> materials = templates.stream()
                     .flatMap(template -> template.simpleMembers.values().stream())
                     .map(member -> member.getItemPreviewState(registries))
                     .filter(state -> !state.isEmpty())
                     .collect(Collectors.toCollection(LinkedHashSet::new));
 
-                return new MultiblockSet(entry.getKey(), entry.getValue(), materials);
+                return new MultiblockSet(entry.getKey(), templates, shapeIds, materials);
             })
             .toList();
     }

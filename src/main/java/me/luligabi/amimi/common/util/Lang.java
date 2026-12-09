@@ -15,7 +15,8 @@ public enum Lang {
     SHOW_HATCH_PLACEMENTS("Show Hatch Placements"),
     ALL_LAYERS("Show all layers"),
     LAYERS("Show layer %s"),
-    OPEN_GUIDE("Open guide page");
+    OPEN_GUIDE("Open guide page"),
+    TIER_INDEX("%s (%d/%d)");
 
     private final String root;
     @Getter

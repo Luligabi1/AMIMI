@@ -13,6 +13,7 @@ import me.luligabi.amimi.common.util.MultiblockSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
@@ -22,7 +23,10 @@ import brachy.modularui.widgets.SchemaWidget;
 import lombok.Getter;
 import lombok.Setter;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
+
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -71,7 +75,8 @@ public class MultiblockSchemaInfo {
     public void initSchemas(final MultiblockSet multiblockDefinition) {
         final Block controller = BuiltInRegistries.BLOCK.get(multiblockDefinition.machine());
 
-        for (final ShapeTemplate st : multiblockDefinition.shapeTemplates()) {
+        for (int i = 0; i < multiblockDefinition.shapeTemplates().size(); i++) {
+            final ShapeTemplate st = multiblockDefinition.shapeTemplates().get(i);
             final Map<BlockPos, BlockInfo> structureBlocks = new HashMap<>();
             structureBlocks.put(BlockPos.ZERO, BlockInfo.fromBlock(controller));
 
@@ -106,7 +111,15 @@ public class MultiblockSchemaInfo {
                     })
                     .collect(Collectors.toList());
 
-            this.multiblockSchemas.add(new SchemaData(mapSchema, blockCounts, structureBlocks, computeInitialScale(mapSchema.getBounds())));
+            final String shapeId = i < multiblockDefinition.shapeIds().size() ?
+                multiblockDefinition.shapeIds().get(i) : null;
+
+            this.multiblockSchemas.add(new SchemaData(mapSchema,
+                                                      blockCounts,
+                                                      structureBlocks,
+                                                      computeInitialScale(mapSchema.getBounds()),
+                                                      formatTierName(shapeId))
+            );
         }
 
         this.guidePage = getGuidePage(multiblockDefinition.machine());
@@ -164,10 +177,26 @@ public class MultiblockSchemaInfo {
         return requiredDist * ZOOM_MARGIN;
     }
 
+    private static Component formatTierName(String tierName) {
+        if (tierName == null) return null;
+
+        if (StringUtils.isNumeric(tierName)) {
+            return Component.literal("#" + (Integer.parseInt(tierName) + 1));
+        }
+
+        final Component preTranslated = PRE_TRANSLATED_TIER_NAMES.get(tierName);
+        if (preTranslated != null) {
+            return preTranslated;
+        }
+
+        return Component.literal(StringUtils.capitalize(StringUtils.replaceChars(StringUtils.removeEnd(tierName, "_coil"), "-_", "  ")));
+    }
+
     public record SchemaData(MutableSchema mapSchema,
                              List<Pair<Block, Integer>> blockCounts,
                              Map<BlockPos, BlockInfo> structureBlocks,
-                             float scale) {}
+                             float scale,
+                             @Nullable Component tierName) {}
 
     public static final float PREVIEW_YAW = -Mth.HALF_PI - (5f * Mth.PI / 36f); // -115°
     public static final float PREVIEW_PITCH = Mth.PI / 18f;                     // 10°
@@ -175,5 +204,10 @@ public class MultiblockSchemaInfo {
     private static final float PREVIEW_VFOV_DEGREES = 70f;
     private static final float ASPECT_RATIO = 1.0f;
     private static final float ZOOM_MARGIN = 1.2f;
+
+    private static final Map<String, Component> PRE_TRANSLATED_TIER_NAMES = Map.of(
+        "cupronickel_coil", Component.translatable("ebf_tier.modern_industrialization.cupronickel_coil"),
+        "kanthal_coil", Component.translatable("ebf_tier.modern_industrialization.kanthal_coil")
+    );
 
 }
