@@ -101,12 +101,17 @@ public class MutableSchema implements ISchema {
 
     @Override
     public Vector3fc getFocus() {
-        return center;
+        return this.center;
+    }
+
+    @Override
+    public boolean containsPos(BlockPos pos) {
+        return this.blocks.containsKey(pos.asLong());
     }
 
     @Override
     public @NotNull Iterator<Map.Entry<BlockPos, BlockState>> iterator() {
-        return blocks.long2ReferenceEntrySet().stream()
+        return this.blocks.long2ReferenceEntrySet().stream()
                 .map(e -> Map.entry(BlockPos.of(e.getLongKey()), e.getValue()))
                 .iterator();
     }

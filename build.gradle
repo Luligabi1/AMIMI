@@ -23,6 +23,11 @@ repositories {
     maven {
         name 'GTCEu Maven (ModularUI)'
         url 'https://maven.gtceu.com'
+        content {
+            if (project.findProperty('useLocalModularUI')?.toBoolean()) {
+                excludeGroup "brachy.modularui"
+            }
+        }
     }
     maven {
         name = "CurseMaven"
