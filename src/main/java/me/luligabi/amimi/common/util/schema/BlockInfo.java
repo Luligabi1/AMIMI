@@ -59,19 +59,22 @@ public class BlockInfo {
     private final Ingredient memberIngredient;
     @Getter
     private final @Nullable Integer color;
+    @Getter
+    private final @Nullable HatchFlags flags;
 
     public BlockInfo(final Block block) {
         this(block.defaultBlockState());
     }
 
     public BlockInfo(BlockState state) {
-        this(state, List.of(state.getBlock().getName()), null);
+        this(state, List.of(state.getBlock().getName()), null, null);
     }
 
     public BlockInfo(BlockState blockState,
                      List<Component> tooltip,
-                     @Nullable Integer color) {
-        this(blockState, null, null, tooltip, null, color);
+                     @Nullable Integer color,
+                     @Nullable HatchFlags flags) {
+        this(blockState, null, null, tooltip, null, color, flags);
     }
 
     public BlockInfo(BlockState blockState,
@@ -79,13 +82,15 @@ public class BlockInfo {
                      @Nullable BlockEntity blockEntity,
                      List<Component> tooltip,
                      Ingredient memberIngredient,
-                     @Nullable Integer color) {
+                     @Nullable Integer color,
+                     @Nullable HatchFlags flags) {
         this.blockState = blockState;
         this.itemStack = itemStack;
         this.blockEntity = blockEntity;
         this.tooltip = tooltip;
         this.memberIngredient = memberIngredient;
         this.color = color;
+        this.flags = flags;
 
         FAKE_LEVEL.setState(blockState);
     }
@@ -98,7 +103,7 @@ public class BlockInfo {
         final BlockState state = ShapeMatcher.toWorldState(level, finalPos, member.getPreviewState(), Direction.NORTH);
 
         final Ingredient previewState = member.getItemPreviewState(level.registryAccess());
-        final Ingredient memberIngredient =  previewState.getItems().length > 1 ? previewState : null;
+        final Ingredient memberIngredient = previewState.getItems().length > 1 ? previewState : null;
 
         return Pair.of(
             finalPos,
@@ -108,7 +113,8 @@ public class BlockInfo {
                 member.newBlockEntity(level.registryAccess(), level, finalPos, state),
                 TextHelper.getMultiblockMemberTooltip(level.registryAccess(), member, flags),
                 memberIngredient,
-                HatchColorUtils.getHatchColor(flags)
+                HatchColorUtils.getHatchColor(flags),
+                flags
             )
         );
     }
@@ -119,10 +125,6 @@ public class BlockInfo {
 
     public static BlockInfo fromBlock(Block block) {
         return fromBlockState(block.defaultBlockState());
-    }
-
-    public ItemStack getItemStackForm() {
-        return itemStack == null ? new ItemStack(blockState.getBlock()) : itemStack;
     }
 
     @Override

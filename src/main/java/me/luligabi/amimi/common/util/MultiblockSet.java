@@ -3,6 +3,7 @@ package me.luligabi.amimi.common.util;
 
 import aztech.modern_industrialization.compat.rei.machines.ReiMachineRecipes;
 import aztech.modern_industrialization.machines.multiblocks.ShapeTemplate;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -20,7 +21,16 @@ public record MultiblockSet(ResourceLocation machine,
         return ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "/multi_info/" + id.getPath());
     }
 
-    public static List<MultiblockSet> fromShapes(final List<ReiMachineRecipes.MultiblockShape> shapes,
+    private static List<MultiblockSet> all;
+
+    public static List<MultiblockSet> all() {
+        if (all == null) {
+            all = fromShapes(ReiMachineRecipes.multiblockShapes, Minecraft.getInstance().level.registryAccess());
+        }
+        return all;
+    }
+
+    private static List<MultiblockSet> fromShapes(final List<ReiMachineRecipes.MultiblockShape> shapes,
                                                  final RegistryAccess registries) {
         return shapes.stream()
             .sorted(Comparator.comparing(

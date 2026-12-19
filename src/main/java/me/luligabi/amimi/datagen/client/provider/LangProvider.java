@@ -1,5 +1,6 @@
 package me.luligabi.amimi.datagen.client.provider;
 
+import me.luligabi.amimi.client.AMIMIKeybinds;
 import me.luligabi.amimi.common.AMIMI;
 import me.luligabi.amimi.common.util.AMIMIConfigBuilder;
 import me.luligabi.amimi.common.util.Lang;
@@ -17,6 +18,8 @@ public class LangProvider extends LanguageProvider {
         for (final Lang l : Lang.values()) {
             this.add(l.getTranslationKey(), l.getEnglishText());
         }
+
+        this.add(AMIMIKeybinds.CATEGORY_KEY, AMIMI.FULL_NAME);
 
         for (var entry : AMIMIConfigBuilder.configTranslations.entrySet()) {
             this.add(entry.getKey(), entry.getValue());

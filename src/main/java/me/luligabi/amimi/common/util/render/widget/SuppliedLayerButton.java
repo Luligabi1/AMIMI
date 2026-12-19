@@ -67,7 +67,7 @@ public class SuppliedLayerButton extends ButtonWidget<SuppliedLayerButton> {
         this.tooltipDynamic(r -> {
             final boolean previous = Screen.hasShiftDown();
             final int next = this.nextLayer(previous);
-            r.addLine(next == Integer.MIN_VALUE ? Lang.ALL_LAYERS.text() : Lang.LAYERS.text(next));
+            r.addLine(next == Integer.MIN_VALUE ? Lang.ALL_LAYERS.text() : Lang.SHOW_LAYER.text(next));
         }).tooltipAutoUpdate(true);
 
         this.onMousePressed((context, button) -> {

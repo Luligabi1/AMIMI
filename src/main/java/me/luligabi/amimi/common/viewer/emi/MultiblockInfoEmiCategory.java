@@ -35,7 +35,7 @@ public class MultiblockInfoEmiCategory extends EmiRecipeCategory {
 
     public static void registerDisplays(EmiRegistry registry) {
         // Filter out hidden through tags and EmiRegistry#isStackDisabled
-        final List<MultiblockSet> visible = MultiblockSet.fromShapes(ReiMachineRecipes.multiblockShapes, Minecraft.getInstance().level.registryAccess()).stream()
+        final List<MultiblockSet> visible = MultiblockSet.all().stream()
                 .filter(ms -> !isHidden(registry, ms))
                 .toList();
 

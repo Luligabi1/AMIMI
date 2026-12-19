@@ -15,6 +15,7 @@ public final class ClientConfig {
 
     public final ModConfigSpec.BooleanValue uniqueHatchColors;
     public final ModConfigSpec.BooleanValue enableOpenGuidePageButton;
+    public final ModConfigSpec.BooleanValue dismissHologramTip;
 
     private ClientConfig(final AMIMIConfigBuilder builder) {
         builder.pushSection("rendering", "Rendering");
@@ -29,6 +30,11 @@ public final class ClientConfig {
                 "Enable open guide page button",
                 "Whether users can open a multiblock's related GuideME page, if available. Note that users don't need to have the corresponding book in their inventory and can open other guide pages.")
                 .define("enableOpenGuidePageButton", true);
+
+        this.dismissHologramTip = builder.start("dismissHologramTip",
+                "Dismiss hologram tip",
+                "Toggle to disable the message shown everytime a hologram is created")
+            .define("dismissHologramTip", false);
         builder.popSection();
     }
 }

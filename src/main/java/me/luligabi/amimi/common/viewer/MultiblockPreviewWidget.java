@@ -20,7 +20,10 @@ import guideme.internal.GuideMEClient;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
+import me.luligabi.amimi.client.AMIMIKeybinds;
 import me.luligabi.amimi.client.ClientConfig;
+import me.luligabi.amimi.client.hologram.HologramRenderer;
+import net.minecraft.client.Minecraft;
 import me.luligabi.amimi.common.AMIMI;
 import me.luligabi.amimi.common.util.Lang;
 import me.luligabi.amimi.common.util.render.MultiblockRenderer;
@@ -32,8 +35,6 @@ import me.luligabi.amimi.common.util.render.widget.SuppliedUITexture;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
-import net.minecraft.network.chat.TextColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.phys.BlockHitResult;
@@ -215,6 +216,24 @@ public class MultiblockPreviewWidget extends ParentWidget<MultiblockPreviewWidge
                                 () -> this.multiblockSchemaInfo,
                                 () -> this.activeIndex
                             ))
+                            .child(
+                                new ButtonWidget<>()
+                                    .onMousePressed((c, b) -> {
+                                        if (HologramRenderer.isActive()) {
+                                            HologramRenderer.clear();
+                                        }
+                                        HologramRenderer.place(this.multiblockDefinition, this.activeIndex);
+                                        Minecraft.getInstance().setScreen(null);
+                                        return true;
+                                    })
+                                    .overlay(GuiTextures.POSE)
+                                    .tooltip(r -> {
+                                        r.addLine(Lang.CREATE_IN_WORLD_HOLOGRAM_1.text());
+                                        r.addLine(Lang.CREATE_IN_WORLD_HOLOGRAM_2.text(
+                                            AMIMIKeybinds.translateKeybind(AMIMIKeybinds.MANAGE)
+                                        ).withStyle(ChatFormatting.GRAY));
+                                    })
+                            )
                     )
             );
     }

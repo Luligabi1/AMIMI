@@ -25,4 +25,5 @@ public class AMIMI {
     }
 
     public static final String ID = "amimi";
+    public static final String FULL_NAME = "AMIMI (Advanced Multiblock Info for Modern Industrialization)";
 }
